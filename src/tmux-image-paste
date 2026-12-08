@@ -1,0 +1,23 @@
+#!/bin/bash
+set -u
+socket=$1
+pane=$2
+base=${TMUX_IMAGE_PASTE_DIR:-$HOME/.local/share/tmux-image-paste}
+tmux_cmd=(tmux -S "$socket")
+umask 077
+err=$(mktemp)
+trap 'rm -f "$err"' EXIT
+path=$(HOME="$base/state/home" "$base/cc-clip" paste --port "$(cat "$base/port")" 2>"$err")
+status=$?
+if [ "$status" -eq 10 ]; then
+    "${tmux_cmd[@]}" send-keys -t "$pane" C-v
+    exit
+fi
+if [ "$status" -ne 0 ]; then
+    "${tmux_cmd[@]}" display-message -t "$pane" "Image paste failed: $(cat "$err")"
+    exit "$status"
+fi
+buffer="image-paste-${pane#%}-$$"
+"${tmux_cmd[@]}" set-buffer -b "$buffer" -- "$path"
+"${tmux_cmd[@]}" paste-buffer -p -d -b "$buffer" -t "$pane"
+"${tmux_cmd[@]}" display-message -t "$pane" 'Image uploaded; path pasted into this pane'

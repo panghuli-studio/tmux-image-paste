@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+import os
+import plistlib
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "dist"
+SOURCES = ROOT / ".build"
+DEPENDENCIES = {
+    "cc-clip": (
+        "https://github.com/ShunmeiCho/cc-clip.git",
+        "c7e25a177ca1b59169e26aef9e2a90b80b15a86b",
+    ),
+    "pngpaste": (
+        "https://github.com/jcsalterego/pngpaste.git",
+        "67c39829fedb97397b691617f10a68af75cf0867",
+    ),
+}
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def main():
+    DIST.mkdir(exist_ok=True)
+    SOURCES.mkdir(exist_ok=True)
+    for name, (url, revision) in DEPENDENCIES.items():
+        checkout = SOURCES / name
+        if not checkout.exists():
+            run("git", "clone", "--no-checkout", url, str(checkout))
+        run("git", "fetch", "origin", revision, cwd=checkout)
+        run("git", "checkout", "--detach", revision, cwd=checkout)
+        (DIST / f"LICENSE.{name}").write_bytes((checkout / "LICENSE").read_bytes())
+    for name, env in [
+        ("cc-clip", {}),
+        ("cc-clip-linux-amd64", {"GOOS": "linux", "GOARCH": "amd64"}),
+        ("cc-clip-linux-arm64", {"GOOS": "linux", "GOARCH": "arm64"}),
+    ]:
+        run(
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            str(DIST / name),
+            "./cmd/cc-clip",
+            cwd=SOURCES / "cc-clip",
+            env={**os.environ, **env, "CGO_ENABLED": "0"},
+        )
+    run(
+        "clang",
+        "-Wall",
+        "-Werror",
+        "-O3",
+        "-ObjC",
+        "-framework",
+        "Foundation",
+        "-framework",
+        "AppKit",
+        "-o",
+        str(DIST / "pngpaste"),
+        str(SOURCES / "pngpaste/pngpaste.m"),
+    )
+    app = DIST / "PasteBridge.app/Contents"
+    (app / "MacOS").mkdir(parents=True, exist_ok=True)
+    with (app / "Info.plist").open("wb") as file:
+        plistlib.dump(
+            {
+                "CFBundleIdentifier": "com.panghuli.tmux-image-paste",
+                "CFBundleName": "PasteBridge",
+                "CFBundleDisplayName": "tmux Image Paste",
+                "CFBundleExecutable": "PasteBridge",
+                "CFBundlePackageType": "APPL",
+                "CFBundleVersion": "1",
+                "LSUIElement": True,
+            },
+            file,
+        )
+    run(
+        "swiftc",
+        "-warnings-as-errors",
+        str(ROOT / "src/PasteBridge.swift"),
+        "-o",
+        str(app / "MacOS/PasteBridge"),
+    )
+    run(
+        "codesign",
+        "--force",
+        "--sign",
+        "-",
+        "--identifier",
+        "com.panghuli.tmux-image-paste",
+        str(app.parent),
+    )
+    print("构建完成：dist/")
+
+
+if __name__ == "__main__":
+    main()

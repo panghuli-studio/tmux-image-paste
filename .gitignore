@@ -1,0 +1,7 @@
+dist/
+.build/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+.ruff_cache/
