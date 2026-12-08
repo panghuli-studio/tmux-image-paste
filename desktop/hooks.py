@@ -2,7 +2,7 @@ import ctypes
 import platform
 import urllib.request
 
-from desktop.core import load_config, payload_dir
+from desktop.core import load_config, macos_helper
 
 
 def clipboard_has_image():
@@ -228,7 +228,7 @@ def main():
     if system == "Darwin":
         import os
 
-        executable = str(payload_dir() / "PasteBridge")
+        executable = str(macos_helper())
         os.execv(executable, [executable])
     if system == "Windows":
         windows_keys()

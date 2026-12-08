@@ -32,9 +32,15 @@ def main():
             capture_output=True,
         )
         if platform.system() == "Darwin":
-            subprocess.run(
-                [str(payload_dir() / "PasteBridge"), "--self-test"], check=True, capture_output=True
-            )
+            import plistlib
+
+            from desktop.core import macos_helper
+
+            helper = macos_helper()
+            info = plistlib.loads((helper.parents[1] / "Info.plist").read_bytes())
+            if info["CFBundleIdentifier"] != "com.panghuli.tmux-image-paste.keys":
+                raise RuntimeError("快捷键助手缺少稳定的权限身份")
+            subprocess.run([str(helper), "--self-test"], check=True, capture_output=True)
         if platform.system() == "Windows":
             from desktop.hooks import windows_keys
 

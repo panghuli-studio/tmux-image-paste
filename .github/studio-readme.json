@@ -1,0 +1,24 @@
+{
+  "title": "tmux Image Paste",
+  "description": "复制本机图片，直接粘贴到 SSH 远端 tmux 中的 Codex、Claude Code 等终端工具。",
+  "private": false,
+  "navigation": {
+    "下载": "https://github.com/panghuli-studio/tmux-image-paste/releases/latest",
+    "安装与使用": "#安装与使用",
+    "原理": "#原理",
+    "开发与发行": "#开发与发行",
+    "支持项目": "#支持项目"
+  },
+  "badges": [
+    {
+      "label": "GitHub Release",
+      "image": "https://img.shields.io/github/v/release/panghuli-studio/tmux-image-paste?style=flat-square",
+      "url": "https://github.com/panghuli-studio/tmux-image-paste/releases/latest"
+    },
+    {
+      "label": "MIT License",
+      "image": "https://img.shields.io/github/license/panghuli-studio/tmux-image-paste?style=flat-square",
+      "url": "LICENSE"
+    }
+  ]
+}

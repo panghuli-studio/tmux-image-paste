@@ -15,6 +15,7 @@ from desktop.core import (
     install_remote,
     launch_background,
     load_config,
+    macos_helper,
     save_config,
     startup,
     validate_config,
@@ -55,8 +56,8 @@ def main():
         ttk.Label(fields, text=label).grid(
             row=row * 2, column=0, sticky="w", padx=(0, 16), pady=(5, 0)
         )
-        entry = ttk.Entry(fields, textvariable=variables[name])
-        entry.grid(row=row * 2, column=1, sticky="ew", pady=(5, 0))
+        entry = ttk.Entry(fields, textvariable=variables[name], width=28 if name == "host" else 8)
+        entry.grid(row=row * 2, column=1, sticky="w", pady=(5, 0))
         ttk.Label(fields, text=hint).grid(row=row * 2 + 1, column=1, sticky="w", pady=(2, 4))
         entries.append(entry)
     events = queue.Queue()
@@ -116,12 +117,8 @@ def main():
 
     def permissions():
         if platform.system() == "Darwin":
-            subprocess.Popen(
-                [
-                    "open",
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
-                ]
-            )
+            subprocess.Popen([str(macos_helper()), "--open-permissions"])
+            message.set("已打开系统权限页，请允许 tmux Image Paste Keys。")
         else:
             webbrowser.open("https://github.com/panghuli-studio/tmux-image-paste#使用方式")
 
@@ -134,7 +131,7 @@ def main():
     button.pack(side="left")
     ttk.Button(
         actions,
-        text="授权快捷键" if platform.system() == "Darwin" else "使用说明",
+        text="打开权限设置" if platform.system() == "Darwin" else "使用说明",
         command=permissions,
     ).pack(side="left", padx=8)
     ttk.Button(actions, text="停用", command=stop).pack(side="right")

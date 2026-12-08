@@ -45,9 +45,8 @@ def main():
         shutil.copy2(license_file, payload / license_file.name)
     if system == "Darwin":
         shutil.copy2(ROOT / "dist/pngpaste", payload / "pngpaste")
-        shutil.copy2(
-            ROOT / "dist/PasteBridge.app/Contents/MacOS/PasteBridge", payload / "PasteBridge"
-        )
+        (payload / "PasteBridge").unlink(missing_ok=True)
+        shutil.rmtree(payload / "tmux Image Paste Keys.app", ignore_errors=True)
     command = [
         sys.executable,
         "-m",
@@ -88,7 +87,11 @@ def main():
             LSMinimumSystemVersion="13.0",
         )
         info_path.write_bytes(plistlib.dumps(info))
+        helpers = app / "Contents/Helpers"
+        helpers.mkdir(exist_ok=True)
+        shutil.copytree(ROOT / "dist/PasteBridge.app", helpers / "tmux Image Paste Keys.app")
         run("codesign", "--force", "--sign", "-", str(app))
+        run("codesign", "--verify", "--deep", "--strict", str(app))
         run(
             "ditto",
             "-c",

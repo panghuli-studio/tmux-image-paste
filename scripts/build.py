@@ -72,9 +72,9 @@ def main():
     with (app / "Info.plist").open("wb") as file:
         plistlib.dump(
             {
-                "CFBundleIdentifier": "com.panghuli.tmux-image-paste",
-                "CFBundleName": "PasteBridge",
-                "CFBundleDisplayName": "tmux Image Paste",
+                "CFBundleIdentifier": "com.panghuli.tmux-image-paste.keys",
+                "CFBundleName": "tmux Image Paste Keys",
+                "CFBundleDisplayName": "tmux Image Paste Keys",
                 "CFBundleExecutable": "PasteBridge",
                 "CFBundlePackageType": "APPL",
                 "CFBundleVersion": "1",
@@ -97,7 +97,7 @@ def main():
         "--sign",
         "-",
         "--identifier",
-        "com.panghuli.tmux-image-paste",
+        "com.panghuli.tmux-image-paste.keys",
         str(app.parent),
     )
     print("构建完成：dist/")
