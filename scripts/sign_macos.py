@@ -26,6 +26,7 @@ def notarize(path, profile, receipt):
                 "--keychain-profile",
                 profile,
                 "--no-wait",
+                "--no-s3-acceleration",
                 "--output-format",
                 "json",
             ],
