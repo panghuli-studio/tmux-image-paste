@@ -115,6 +115,39 @@ def main():
         str(dmg),
     )
     run("codesign", "--force", "--timestamp", "--sign", args.identity, str(dmg))
+    disk_result = subprocess.run(
+        [
+            "xcrun",
+            "notarytool",
+            "submit",
+            str(dmg),
+            "--keychain-profile",
+            args.keychain_profile,
+            "--wait",
+            "--timeout",
+            "20m",
+            "--output-format",
+            "json",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    disk_report = json.loads(disk_result.stdout)
+    (workspace / "disk-notary-result.json").write_text(disk_result.stdout)
+    if disk_report.get("status") != "Accepted":
+        run(
+            "xcrun",
+            "notarytool",
+            "log",
+            disk_report["id"],
+            "--keychain-profile",
+            args.keychain_profile,
+            str(workspace / "disk-notary-log.json"),
+        )
+        raise SystemExit("磁盘映像公证未通过，未生成可发行安装包。")
+    run("xcrun", "stapler", "staple", str(dmg))
+    run("xcrun", "stapler", "validate", str(dmg))
     run("xcrun", "stapler", "validate", str(app))
     run("spctl", "--assess", "--type", "execute", "--verbose", str(app))
     print(f"已生成签名和公证的安装包：{dmg}")
