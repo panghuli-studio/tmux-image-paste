@@ -6,7 +6,7 @@
 
 | 客户端 | 下载文件 | 图片粘贴 |
 | --- | --- | --- |
-| macOS 13+，Apple 芯片 | `macos-arm64.zip` | `⌘V` |
+| macOS 13+，Apple 芯片 | `macos-arm64.dmg` | `⌘V` |
 | macOS 13+，Intel | `macos-amd64.dmg` | `⌘V` |
 | Windows 10/11，x64 | `windows-amd64-setup.exe` | `Ctrl+V` 或 `Ctrl+Shift+V` |
 | Ubuntu 22.04+，x64 | `linux-amd64.deb` | X11：`Ctrl+Shift+V`；Wayland：tmux 前缀键后按 `v` |
@@ -15,7 +15,7 @@
 
 ## 安装与使用
 
-1. 下载对应安装包。Mac 将应用拖入“应用程序”，Windows 运行安装器，Ubuntu 用软件安装器打开 `.deb`。便携压缩包需要解压后保留整个文件夹。
+1. 下载对应安装包。Mac 打开 `.dmg`，将应用拖入“应用程序”，Windows 运行安装器，Ubuntu 用软件安装器打开 `.deb`。便携压缩包需要解压后保留整个文件夹。
 2. 打开 **tmux Image Paste**，填写 SSH 别名（如 `my-vps`）或 `user@example.com`，点击“连接并安装”。SSH 端口留空时沿用现有 SSH 配置。
 3. Mac 首次使用时，在“系统设置 → 隐私与安全性 → 辅助功能”允许本应用。关闭设置窗口后后台服务仍会运行，登录时自动启动。
 4. 复制图片，切到已配置主机上的 tmux 窗格，使用上表快捷键。截图到 Mac 剪贴板可按 `⌃⌘⇧4`。
@@ -74,7 +74,7 @@ python scripts/package.py
 
 构建机需要 Python（含 Tk）、Go 1.25.13+ 和 Git；Mac 还需要 Xcode 命令行工具，Windows 需要 NSIS，Linux `.deb` 使用 `dpkg-deb`。依赖源码固定到已验证提交。`Package` 工作流在各系统原生环境中构建和检查，安装包输出到 `dist/release/`。
 
-Mac 在本机使用自己的证书和公证钥匙串配置签名，不把私钥传给 GitHub：
+Mac 在本机使用自己的证书和公证钥匙串配置签名，不把私钥传给 GitHub。构建生成的 ZIP 仅用于传递待签名应用；最终 Release 的两个 Mac 架构均只发布签名、公证后的 DMG，不发布 Mac ZIP：
 
 ```bash
 python scripts/sign_macos.py dist/release/tmux-image-paste-0.1.0-macos-arm64.zip \
