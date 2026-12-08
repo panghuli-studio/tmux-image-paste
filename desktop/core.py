@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 REMOTE = ".local/share/tmux-image-paste"
 LABEL = "com.panghuli.tmux-image-paste.desktop"
 
@@ -21,6 +21,15 @@ def base_dir():
 
 def payload_dir():
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "payload"
+
+
+def macos_helper():
+    if getattr(sys, "frozen", False):
+        return (
+            Path(sys.executable).parents[1]
+            / "Helpers/tmux Image Paste Keys.app/Contents/MacOS/PasteBridge"
+        )
+    return Path(__file__).resolve().parents[1] / "dist/PasteBridge.app/Contents/MacOS/PasteBridge"
 
 
 def executable_args(*args):

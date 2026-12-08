@@ -52,8 +52,17 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 }
 
 let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+if CommandLine.arguments.contains("--check-permissions") {
+    exit(AXIsProcessTrusted() ? 0 : 77)
+}
+if CommandLine.arguments.contains("--open-permissions") {
+    _ = AXIsProcessTrustedWithOptions(prompt)
+    let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!
+    NSWorkspace.shared.open(url)
+    exit(0)
+}
 if !AXIsProcessTrustedWithOptions(prompt) {
-    fputs("需要在系统设置 → 隐私与安全性 → 辅助功能中允许 PasteBridge\n", stderr)
+    fputs("请点击应用的“打开权限设置”，允许 tmux Image Paste Keys\n", stderr)
     while !AXIsProcessTrusted() { Thread.sleep(forTimeInterval: 2) }
 }
 tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,

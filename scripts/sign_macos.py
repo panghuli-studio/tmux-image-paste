@@ -108,7 +108,8 @@ def main():
                     args.identity,
                     str(path),
                 )
-        for framework in sorted(app.rglob("*.framework"), key=lambda p: len(p.parts), reverse=True):
+        bundles = [*app.rglob("*.app"), *app.rglob("*.framework")]
+        for framework in sorted(bundles, key=lambda p: len(p.parts), reverse=True):
             run(
                 "codesign",
                 "--force",
