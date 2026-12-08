@@ -6,7 +6,7 @@
 
 | 客户端 | 下载文件 | 图片粘贴 |
 | --- | --- | --- |
-| macOS 13+，Apple 芯片 | `macos-arm64.dmg` | `⌘V` |
+| macOS 13+，Apple 芯片 | `macos-arm64.zip` | `⌘V` |
 | macOS 13+，Intel | `macos-amd64.dmg` | `⌘V` |
 | Windows 10/11，x64 | `windows-amd64-setup.exe` | `Ctrl+V` 或 `Ctrl+Shift+V` |
 | Ubuntu 22.04+，x64 | `linux-amd64.deb` | X11：`Ctrl+Shift+V`；Wayland：tmux 前缀键后按 `v` |
