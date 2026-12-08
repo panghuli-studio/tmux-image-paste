@@ -1,93 +1,93 @@
 # tmux Image Paste
 
-在 Mac 上复制图片，在 SSH 连接的远端 tmux 中按 **⌘V**，直接把图片交给 Codex、Claude Code 等终端工具。自动上传、填入远端路径，不需要手动保存、运行 scp 或切换窗口。普通文字粘贴保持原样，不会自动按回车。
+把剪贴板中的图片粘贴到 SSH 远端的 tmux，交给 Codex、Claude Code 等终端工具。提供 macOS、Windows 和 Linux 桌面安装包，内置运行环境，不需要自己编译，也不需要安装 Python、Go 或 Xcode。
 
-目前提供源码构建安装，支持 **macOS 客户端 → Linux amd64/arm64 VPS → tmux**。没有发布签名安装包；Windows、Linux 本地客户端尚不支持。
+**[下载安装包 → GitHub Releases](https://github.com/panghuli-studio/tmux-image-paste/releases)**
 
-## 使用方式
+| 客户端 | 下载文件 | 图片粘贴 |
+| --- | --- | --- |
+| macOS 13+，Apple 芯片 | `macos-arm64.dmg` | `⌘V` |
+| macOS 13+，Intel | `macos-amd64.dmg` | `⌘V` |
+| Windows 10/11，x64 | `windows-amd64-setup.exe` | `Ctrl+V` 或 `Ctrl+Shift+V` |
+| Ubuntu 22.04+，x64 | `linux-amd64.deb` | X11：`Ctrl+Shift+V`；Wayland：tmux 前缀键后按 `v` |
 
-1. 在浏览器或图片应用中复制图片。截图到剪贴板可按 `⌃⌘⇧4`。
-2. 切回终端里已经打开的远端 tmux 窗格。
-3. 按 `⌘V`。Codex 等工具会把远端图片路径识别为图片附件；确认内容后自行发送。
+所有平台也可以在 tmux 中直接按 `F12`。普通文字的粘贴方式保持原样，图片不会自动发送给代理。Linux Wayland 不拦截全局粘贴快捷键；它仍能通过 tmux 内的按键读取图片。
 
-普通 shell 会收到图片路径，无法识图的程序不会因此获得识图能力。
+## 安装与使用
 
-支持识别的本地终端：Warp、Terminal.app、iTerm2、Ghostty、Alacritty、kitty、WezTerm。**已实测 Warp；其他终端的应用标识已接入，尚未逐一完成实际按键验证。**
+1. 下载对应安装包。Mac 将应用拖入“应用程序”，Windows 运行安装器，Ubuntu 用软件安装器打开 `.deb`。便携压缩包需要解压后保留整个文件夹。
+2. 打开 **tmux Image Paste**，填写 SSH 别名（如 `my-vps`）或 `user@example.com`，点击“连接并安装”。SSH 端口留空时沿用现有 SSH 配置。
+3. Mac 首次使用时，在“系统设置 → 隐私与安全性 → 辅助功能”允许本应用。关闭设置窗口后后台服务仍会运行，登录时自动启动。
+4. 复制图片，切到已配置主机上的 tmux 窗格，使用上表快捷键。截图到 Mac 剪贴板可按 `⌃⌘⇧4`。
 
-## 安装
+使用现有 OpenSSH 密钥或 SSH 代理登录，不保存服务器密码。请先确保同一账号的普通 SSH 连接可用；首次主机密钥信任、密钥口令或账号授权仍需本人完成。Windows 需要启用系统 OpenSSH 客户端。
 
-本地需要 Python 3.9+、Go 1.25.13+、Git 和 Xcode 命令行工具（包含 Swift 与 Clang）。构建会从 GitHub 获取固定提交的 cc-clip 和 pngpaste，通过 Go 获取其依赖，不执行上游一键安装脚本。
+远端需要 Linux x86_64/arm64、Bash 和 tmux，不需要 Python、图形桌面或编译工具。安装器自动选择并上传相应架构的程序，不需要管理员权限。普通 shell 只收到图片路径；识图能力由 Codex、Claude Code 等工具提供。
 
-远端需要 Linux、tmux、Python 3，以及可通过 OpenSSH 登录的账号。先在 `~/.ssh/config` 中设置自己的主机别名，例如 `my-vps`，确认 `ssh -o BatchMode=yes my-vps true` 能成功。不接受裸密码，使用现有密钥或 SSH 代理。
+## 连接范围与权限
 
-```bash
-git clone https://github.com/panghuli-studio/tmux-image-paste.git
-cd tmux-image-paste
-python3 scripts/build.py
-python3 scripts/manage.py install --host my-vps
-```
+当前一台客户端配置一个 SSH 目标，按远端账号安装。快捷键助手识别前台终端和图片剪贴板，不识别标签页属于哪个 SSH 主机；请在已配置主机的 tmux 中使用图片粘贴。多客户端共用同一远端账号的独立路由尚未实现。
 
-安装后，在 **系统设置 → 隐私与安全性 → 辅助功能** 允许 `PasteBridge`。若列表里没有，点击「+」，按 `⌘⇧G`，输入 `~/.local/share/tmux-image-paste/PasteBridge.app`，添加后启用。
+通道默认在两端 `127.0.0.1:18339` 监听，通过 SSH 反向转发，不使用公共图床。界面中可以调整本地与远端通道端口；它们与 SSH 登录端口是不同设置。旧版本已占用端口时，请先停用旧版或换端口。
 
-随后可继续使用现有 tmux 和代理进程。三个后台服务登录时自动启动；安装文件位于 `~/.local/share/tmux-image-paste/`，不依赖 Git 仓库原来的位置。
+剪贴板按图片粘贴请求读取，不持续同步历史。配置的远端账号持有访问凭据，能在通道开启时请求本机剪贴板数据，因此只连接自己信任的主机。单张图片默认上限为 20 MiB，上传文件保留在远端用户运行目录或临时目录，不自动清理。
 
-### 端口与连接范围
+远端新增 `~/.local/share/tmux-image-paste/`，并在当前默认 tmux 配置添加一行加载配置，原配置先备份。保留其他设置；F12 已有自定义绑定时拒绝覆盖。独立 tmux socket 可手动加载其中的 `tmux.conf`。
 
-默认本地和远端通道端口均为 `18339`，只监听 `127.0.0.1`。端口被占用时可指定：
+终端识别规则已包含 Warp、Terminal.app、iTerm2、Ghostty、Alacritty、kitty、WezTerm，以及 Windows Terminal、Tabby、Hyper、VS Code 等。适配列表不代表每个组合都已人工实测；已验证范围见下文。Windows 使用普通权限的终端，管理员终端受系统输入权限隔离限制。
 
-```bash
-python3 scripts/manage.py install --host my-vps --port 19339 --remote-port 29339
-```
+## 停用、日志和卸载
 
-当前一台 Mac 配置一个目标 SSH 主机。快捷键助手判断前台终端及剪贴板内容，不判断当前标签页连接的是哪个主机：**请在已配置主机的 tmux 中粘贴图片。**
+设置窗口的“停用”会关闭后台服务和登录启动，保留图片及配置。删除或卸载应用前请先停用。
 
-远端按账号安装，一次由一个 Mac 提供剪贴板。多人或多台 Mac 同账号连接同一 VPS 的路由尚未实现。其他账号有独立 tmux 和安装配置时，应使用不同远端端口。
+- Mac / Linux：运行配置和日志位于 `~/.local/share/tmux-image-paste/`；Linux 尊重 `XDG_DATA_HOME`。
+- Windows：位于 `%LOCALAPPDATA%\tmux-image-paste\`。
+- 日志文件为 `background.log`。SSH 断线会自动重建通道，安装阶段会验证通道已连到剪贴板服务。
 
-安装使用默认 tmux 服务，并在 `~/.tmux.conf` 添加一行加载配置。已有根键表的 `Control+V` 自定义绑定时会拒绝安装，不覆盖。独立 tmux socket 需手动加载 `~/.local/share/tmux-image-paste/tmux.conf`。如果已经使用另一条 tmux 配置路径，请先评估并迁移加载行；本版不自动合并这些配置。
+Mac 的发行流程包含 Developer ID 签名与 Apple 公证，具体结果以 Release 说明为准。Windows 安装器目前没有 Authenticode 证书，系统可能提示未知发布者。
 
 ## 原理
 
 ```mermaid
 sequenceDiagram
-    participant Mac as Mac 快捷键助手
+    participant Local as 本地快捷键助手
     participant Tmux as 远端 tmux
-    participant Clip as Mac 剪贴板服务
+    participant Clip as 本地剪贴板服务
     participant Agent as Codex / Claude Code
-    Mac->>Tmux: 图片 ⌘V 转交为 Control+V
-    Tmux->>Clip: 经 SSH 通道请求图片
+    Local->>Tmux: 图片粘贴转换为 tmux 图片键
+    Tmux->>Clip: 通过 SSH 请求图片
     Clip-->>Tmux: 图片字节
     Tmux->>Tmux: 保存为远端 PNG
-    Tmux->>Agent: 用括号粘贴填入图片路径
+    Tmux->>Agent: 用括号粘贴填入路径
 ```
 
-图片传输复用 [cc-clip](https://github.com/ShunmeiCho/cc-clip)，Mac 剪贴板读取复用 [pngpaste](https://github.com/jcsalterego/pngpaste)。本项目实现 Mac 快捷键适配、tmux 窗格路由和安装配置；没有改造代理程序，也不需要图形桌面、Xvfb 或替换 xclip。
+图片传输复用 [cc-clip](https://github.com/ShunmeiCho/cc-clip)，Mac 图片提取复用 [pngpaste](https://github.com/jcsalterego/pngpaste)。桌面界面使用标准 Tk/ttk 控件，PyInstaller 将运行环境一起打包。Windows 使用系统键盘接口，Linux X11 使用 python-xlib；不修改代理程序，不需要 Xvfb 或替换远端 xclip。
 
-剪贴板在图片粘贴请求发生时读取，不持续同步剪贴板历史。服务通过带凭据的回环接口与 SSH 反向通道通信，不使用公共图床。配置的 VPS 账号持有该接口凭据，能在通道开启时请求本地剪贴板数据，因此只连接自己信任的主机和账号。上传图片保留在远端用户运行目录或临时目录，不自动清理；单张图片上限沿用 cc-clip 默认 20 MiB。
+## 开发与发行
 
-## 检查和卸载
+以下命令仅面向开发者。使用者直接下载 Release。
 
 ```bash
-python3 scripts/manage.py doctor
-python3 scripts/manage.py uninstall
+python -m pip install -r requirements-package.txt
+python scripts/package.py
 ```
 
-日志：`~/.local/share/tmux-image-paste/{clipboard,tunnel,keys}.log`。卸载会停止后台服务并移除本项目的 tmux 绑定与加载行，保留图片和运行文件；辅助功能权限可在系统设置中移除。
+构建机需要 Python（含 Tk）、Go 1.25.13+ 和 Git；Mac 还需要 Xcode 命令行工具，Windows 需要 NSIS，Linux `.deb` 使用 `dpkg-deb`。依赖源码固定到已验证提交。`Package` 工作流在各系统原生环境中构建和检查，安装包输出到 `dist/release/`。
 
-重新构建或升级应用后，macOS 可能要求重新授权辅助功能。SSH 账号、密钥及凭据不包含在源码仓库中。
+Mac 在本机使用自己的证书和公证钥匙串配置签名，不把私钥传给 GitHub：
+
+```bash
+python scripts/sign_macos.py dist/release/tmux-image-paste-0.1.0-macos-arm64.zip \
+  --identity 'Developer ID Application: YOUR NAME (TEAMID)' \
+  --keychain-profile YOUR_NOTARY_PROFILE
+```
 
 ## 验证与边界
 
-- 在 macOS 27.2.1、Warp、Linux x86_64、tmux 3.6 上，原始部署已完成图片复制 → ⌘V → 远端图片附件的实际操作验证。
-- 图片传输前后 SHA-256 一致；独立 SSH 伪终端测试确认粘贴到原 socket、原窗格，不提交消息。
-- Codex CLI 0.169.0 已将括号粘贴的远端路径转换为 `[Image #1]`；Claude Code 2.1.339 为验证环境中使用的版本。
-- 通用安装器有配置和适配脚本回归测试；未将当前已运行的个人部署直接替换成仓库版。Linux arm64 的二进制可交叉构建，尚无实际 arm64 VPS 端到端验证。
-- 仓库版 Linux amd64 二进制与 tmux 适配脚本已在 VPS 隔离目录实测：独立凭据目录鉴权、SSH 取图、填入正确 socket/窗格，图片 SHA-256 一致；测试目录与 tmux 服务已清理。
+- 原始 Mac → Warp → SSH → tmux → 代理链路已实际出现图片附件；远端图片 SHA-256 与本地一致。
+- 源码有配置、端口、SSH 参数、tmux 窗格与普通文字粘贴的回归测试。
+- 冻结程序会自检内置组件；Mac 检查 F12 按键事件，Windows 检查系统监听能否注册。
+- Linux 在 Xvfb 虚拟 X11 桌面中检查图片粘贴与文字透传；这不等同于实体 Linux 桌面和 Wayland 的完整人工验收。
+- 目前没有完成 Windows 实体桌面、每种终端和所有系统版本的人工验收。远端 arm64 程序完成交叉构建，尚无实际 arm64 VPS 端到端验证。
 
-```bash
-python3 -m unittest discover -s tests -v
-python3 -m compileall -q scripts tests
-bash -n src/tmux-image-paste
-swiftc -warnings-as-errors src/PasteBridge.swift -o /tmp/PasteBridge
-```
-
-本项目 MIT 许可。构建依赖的具体版本及许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+项目源码为 MIT；打包依赖及其许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。

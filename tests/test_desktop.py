@@ -1,13 +1,76 @@
+import json
 import os
+import shlex
+import socket
+import subprocess
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from desktop import core
+from desktop import core, hooks
 
 
 class DesktopTests(unittest.TestCase):
+    def test_busy_local_port_is_rejected(self):
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            with self.assertRaises(RuntimeError):
+                core.check_local_port(server.getsockname()[1])
+
+    def test_clipboard_request_satisfies_upstream_auth_contract(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                authorized = self.headers.get("Authorization") == "Bearer test-token"
+                client = self.headers.get("User-Agent", "").startswith("cc-clip")
+                self.send_response(200 if authorized and client else 403)
+                self.end_headers()
+                self.wfile.write(json.dumps({"type": "image"}).encode())
+
+            def log_message(self, *_):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                base = Path(directory)
+                token = base / "state/home/.cache/cc-clip/session.token"
+                token.parent.mkdir(parents=True)
+                token.write_text("test-token\n")
+                with (
+                    patch("desktop.core.base_dir", return_value=base),
+                    patch("desktop.hooks.load_config", return_value={"port": server.server_port}),
+                ):
+                    self.assertTrue(hooks.clipboard_has_image())
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    @unittest.skipIf(os.name == "nt", "Bash health probe runs on the Linux SSH host")
+    def test_health_probe_checks_service_identity(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"service":"cc-clip"}\n')
+
+            def log_message(self, *_):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            result = subprocess.run(
+                shlex.split(core.health_probe_command(server.server_port)), check=False, timeout=5
+            )
+            self.assertEqual(result.returncode, 0)
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_destination_and_ssh_port_are_separate_arguments(self):
         config = core.validate_config({"host": "person@example.com", "ssh_port": 2222})
         self.assertEqual(core.ssh_args(config)[-2:], ["-p", "2222"])

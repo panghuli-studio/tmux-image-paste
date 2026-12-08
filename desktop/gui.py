@@ -1,14 +1,17 @@
 import platform
 import queue
 import subprocess
+import sys
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
-from desktop.background import stop_background
+from desktop.background import control, stop_background
 from desktop.core import (
     VERSION,
+    check_local_port,
     install_remote,
     launch_background,
     load_config,
@@ -72,6 +75,10 @@ def main():
 
         def work():
             try:
+                if platform.system() == "Darwin" and sys.executable.startswith("/Volumes/"):
+                    raise RuntimeError("请先把应用拖入“应用程序”，再从那里打开并安装连接。")
+                owned_port = load_config()["port"] if control("status").get("running") else None
+                check_local_port(value["port"], owned_port)
                 install_remote(value, lambda text: events.put(("status", text)))
                 startup(False)
                 stop_background()
@@ -80,6 +87,15 @@ def main():
                 startup(True)
                 if platform.system() != "Darwin":
                     launch_background()
+                for _ in range(100):
+                    state = control("status")
+                    if state.get("connected"):
+                        break
+                    if state.get("phase") == "error":
+                        raise RuntimeError(state.get("error", "SSH 通道未能建立。"))
+                    time.sleep(0.3)
+                else:
+                    raise RuntimeError("后台服务尚未连接，请查看日志或检查 SSH 配置。")
                 shortcut = (
                     "⌘V"
                     if platform.system() == "Darwin"

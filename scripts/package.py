@@ -2,6 +2,7 @@
 import argparse
 import os
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,15 @@ def main():
     binary_dir = ROOT / "dist/desktop/tmux Image Paste"
     if system == "Darwin":
         app = ROOT / "dist/desktop/tmux Image Paste.app"
+        info_path = app / "Contents/Info.plist"
+        info = plistlib.loads(info_path.read_bytes())
+        info.update(
+            CFBundleShortVersionString=VERSION,
+            CFBundleVersion=VERSION,
+            LSMinimumSystemVersion="13.0",
+        )
+        info_path.write_bytes(plistlib.dumps(info))
+        run("codesign", "--force", "--sign", "-", str(app))
         run(
             "ditto",
             "-c",
@@ -128,4 +138,6 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     main()

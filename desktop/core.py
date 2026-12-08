@@ -2,6 +2,8 @@ import json
 import os
 import platform
 import re
+import shlex
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -54,7 +56,7 @@ def run(args, **kwargs):
     if platform.system() == "Windows":
         kwargs.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
     result = subprocess.run(
-        args, capture_output=True, text=True, timeout=180, check=False, **kwargs
+        args, capture_output=True, text=True, encoding="utf-8", timeout=180, check=False, **kwargs
     )
     if result.returncode:
         raise RuntimeError(
@@ -110,6 +112,27 @@ def install_remote(config, progress):
             ]
         )
     run([*args, config["host"], "sh -s"], input=remote_install_script(config["remote_port"]))
+
+
+def check_local_port(port, owned_port=None):
+    if port == owned_port:
+        return
+    try:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", port))
+    except OSError as error:
+        raise RuntimeError("本地通道端口已被占用，请更换端口或停用旧版本。") from error
+
+
+def health_probe_command(port):
+    script = f"""exec 3<>/dev/tcp/127.0.0.1/{int(port)}
+printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3
+for ((i=0; i<24; i++)); do
+    IFS= read -r -t 3 line <&3 || exit 1
+    case "$line" in *'"service":"cc-clip"'*) exit 0;; esac
+done
+exit 1"""
+    return "bash -c " + shlex.quote(script)
 
 
 def save_config(config):

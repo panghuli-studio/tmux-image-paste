@@ -14,7 +14,7 @@ def clipboard_has_image():
         token = (base_dir() / "state/home/.cache/cc-clip/session.token").read_text().splitlines()[0]
         request = urllib.request.Request(
             f"http://127.0.0.1:{load_config()['port']}/clipboard/type",
-            headers={"Authorization": "Bearer " + token},
+            headers={"Authorization": "Bearer " + token, "User-Agent": "cc-clip/tmux-image-paste"},
         )
         with urllib.request.urlopen(request, timeout=0.8) as response:
             return json.load(response).get("type") == "image"
@@ -201,11 +201,13 @@ def linux_keys():
             if name or focused.id == root.id:
                 break
             focused = focused.query_tree().parent
-        if not any(term in name for term in terminals) or not clipboard_has_image():
+        image = clipboard_has_image()
+        if not any(term in name for term in terminals) or not image:
             connection.allow_events(X.ReplayKeyboard, X.CurrentTime)
             connection.flush()
             continue
         connection.allow_events(X.AsyncKeyboard, X.CurrentTime)
+        connection.ungrab_keyboard(X.CurrentTime)
         state = connection.query_keymap()
         candidates = [
             connection.keysym_to_keycode(XK.string_to_keysym(key))

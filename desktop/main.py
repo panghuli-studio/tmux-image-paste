@@ -52,7 +52,7 @@ def main():
         from desktop.core import base_dir
 
         base_dir().mkdir(parents=True, exist_ok=True)
-        log = (base_dir() / "background.log").open("a", buffering=1)
+        log = (base_dir() / "background.log").open("a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = log
         from desktop.background import main as background
 

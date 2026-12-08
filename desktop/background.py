@@ -9,7 +9,16 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from desktop.core import REMOTE, base_dir, executable_args, load_config, payload_dir, run, ssh_args
+from desktop.core import (
+    REMOTE,
+    base_dir,
+    executable_args,
+    health_probe_command,
+    load_config,
+    payload_dir,
+    run,
+    ssh_args,
+)
 
 
 def control(action):
@@ -43,6 +52,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     auth = secrets.token_hex(32)
+    state = {"phase": "starting", "connected": False}
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -54,7 +64,7 @@ def main():
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(b'{"running":true}')
+            self.wfile.write(json.dumps({"running": True, **state}).encode())
 
         def log_message(self, *_):
             pass
@@ -99,12 +109,14 @@ def main():
             stop.wait(0.25)
         else:
             raise RuntimeError("剪贴板服务没有就绪。")
-        start(executable_args("--keys"))
+        keys = start(executable_args("--keys"))
         while not stop.is_set():
+            state.update(phase="connecting", connected=False)
             children[:] = [child for child in children if child.poll() is None]
             if daemon.poll() is not None:
                 raise RuntimeError("剪贴板服务已退出，请检查日志并重新启用。")
             script = f'umask 077; cat > "$HOME/{REMOTE}/state/home/.cache/cc-clip/session.token"'
+            tunnel = None
             try:
                 run([*ssh_args(config), config["host"], script], input=token_file.read_text())
                 tunnel = start(
@@ -123,10 +135,31 @@ def main():
                         config["host"],
                     ]
                 )
+                for attempt in range(3):
+                    try:
+                        run(
+                            [
+                                *ssh_args(config),
+                                config["host"],
+                                health_probe_command(config["remote_port"]),
+                            ]
+                        )
+                        break
+                    except RuntimeError:
+                        if attempt == 2 or tunnel.poll() is not None:
+                            raise
+                        stop.wait(0.5)
+                state.update(phase="ready", connected=True, error="")
                 while not stop.wait(0.5) and tunnel.poll() is None:
                     if daemon.poll() is not None:
                         raise RuntimeError("剪贴板服务已退出。")
+                    if platform.system() in ("Darwin", "Windows") and keys.poll() is not None:
+                        raise RuntimeError("快捷键监听已退出，请查看日志并检查系统权限。")
             except (OSError, RuntimeError) as error:
+                state.update(phase="error", connected=False, error=str(error))
+                if tunnel is not None and tunnel.poll() is None:
+                    tunnel.terminate()
+                    tunnel.wait(timeout=5)
                 print(str(error), flush=True)
             if not stop.is_set():
                 stop.wait(10)

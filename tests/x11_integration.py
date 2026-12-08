@@ -127,6 +127,7 @@ def main():
                     window
                     for window in connection.screen().root.query_tree().children
                     if "XTerm" in (window.get_wm_class() or ())
+                    and window.get_attributes().map_state == X.IsViewable
                 ]
                 if windows:
                     windows[0].set_input_focus(X.RevertToParent, X.CurrentTime)
@@ -135,6 +136,15 @@ def main():
                 time.sleep(0.1)
             else:
                 raise AssertionError("xterm not ready")
+            for name in ("t", "Return"):
+                code = connection.keysym_to_keycode(XK.string_to_keysym(name))
+                xtest.fake_input(connection, X.KeyPress, code)
+                xtest.fake_input(connection, X.KeyRelease, code)
+            connection.sync()
+            time.sleep(0.3)
+            assert received.read_text().strip() == "t", (
+                "test terminal did not receive ordinary keyboard input"
+            )
             hook = subprocess.Popen(
                 [str(ROOT / "dist/desktop/tmux Image Paste/tmux Image Paste"), "--keys"],
                 env=env,
@@ -154,9 +164,16 @@ def main():
                     connection.keysym_to_keycode(XK.string_to_keysym(name)),
                 )
 
-            def paste():
+            def paste(hold=False):
                 for name in ("Control_L", "Shift_L", "v"):
                     key(name, True)
+                connection.sync()
+                if hold:
+                    time.sleep(0.8)
+                    pane = run("tmux", "-L", socket_name, "capture-pane", "-p")
+                    assert "/" in pane, (
+                        "image paste did not reach terminal while modifiers were held"
+                    )
                 for name in ("v", "Shift_L", "Control_L"):
                     key(name, False)
                 connection.sync()
@@ -166,8 +183,33 @@ def main():
                 connection.sync()
                 time.sleep(0.5)
 
-            paste()
-            path = received.read_text().strip()
+            paste(hold=True)
+            path = received.read_text().strip().splitlines()[-1]
+            if not path.startswith("/"):
+                print("Focused X11 window:", connection.get_input_focus().focus, flush=True)
+                print(
+                    "tmux pane:", run("tmux", "-L", socket_name, "capture-pane", "-p"), flush=True
+                )
+                print("tmux messages:", run("tmux", "-L", socket_name, "show-messages"), flush=True)
+                print("Hook return code:", hook.poll(), flush=True)
+                if hook.poll() is not None:
+                    print(hook.stdout.read().decode(), flush=True)
+                elif selector.select(0):
+                    print(os.read(hook.stdout.fileno(), 8192).decode(), flush=True)
+                result = subprocess.run(
+                    [str(base / "cc-clip"), "paste", "--port", str(port)],
+                    env=daemon_env,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                print(
+                    "Direct clipboard fetch:",
+                    result.returncode,
+                    result.stdout,
+                    result.stderr,
+                    flush=True,
+                )
             assert path.startswith("/"), repr(path)
             assert (
                 hashlib.sha256(Path(path).read_bytes()).digest() == hashlib.sha256(image).digest()
