@@ -1,6 +1,14 @@
 name: Package
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 构建全部平台，或只重建 Windows
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
 permissions:
   contents: read
 jobs:
@@ -8,15 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            target: macos-arm64
-          - os: macos-15-intel
-            target: macos-amd64
-          - os: windows-latest
-            target: windows-amd64
-          - os: ubuntu-22.04
-            target: linux-amd64
+        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"os":"windows-latest","target":"windows-amd64"}]' || '[{"os":"macos-15","target":"macos-arm64"},{"os":"macos-15-intel","target":"macos-amd64"},{"os":"windows-latest","target":"windows-amd64"},{"os":"ubuntu-22.04","target":"linux-amd64"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1

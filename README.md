@@ -34,7 +34,7 @@
 
 远端新增 `~/.local/share/tmux-image-paste/`，并在当前默认 tmux 配置添加一行加载配置，原配置先备份。保留其他设置；F12 已有自定义绑定时拒绝覆盖。独立 tmux socket 可手动加载其中的 `tmux.conf`。
 
-终端识别规则已包含 Warp、Terminal.app、iTerm2、Ghostty、Alacritty、kitty、WezTerm，以及 Windows Terminal、Tabby、Hyper、VS Code 等。适配列表不代表每个组合都已人工实测；已验证范围见下文。Windows 使用普通权限的终端，管理员终端受系统输入权限隔离限制。
+终端识别规则已包含 Warp、Terminal.app、iTerm2、Ghostty、Alacritty、kitty、WezTerm，以及 Windows Terminal、Tabby、Hyper 等。适配列表不代表每个组合都已人工实测；已验证范围见下文。Windows 使用普通权限的终端，管理员终端受系统输入权限隔离限制。
 
 ## 停用、日志和卸载
 
@@ -89,5 +89,7 @@ python scripts/sign_macos.py dist/release/tmux-image-paste-0.1.0-macos-arm64.zip
 - 冻结程序会自检内置组件；Mac 检查 F12 按键事件，Windows 检查系统监听能否注册。
 - Linux 在 Xvfb 虚拟 X11 桌面中检查图片粘贴与文字透传；这不等同于实体 Linux 桌面和 Wayland 的完整人工验收。
 - 目前没有完成 Windows 实体桌面、每种终端和所有系统版本的人工验收。远端 arm64 程序完成交叉构建，尚无实际 arm64 VPS 端到端验证。
+
+公证上传后若连接中断，可在同一签名命令末尾加 `--resume`，继续已保存的提交编号，避免重复上传。
 
 项目源码为 MIT；打包依赖及其许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。

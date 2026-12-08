@@ -90,7 +90,6 @@ def windows_keys(smoke=False):
         "mintty.exe",
         "tabby.exe",
         "hyper.exe",
-        "code.exe",
     }
 
     def is_terminal():
