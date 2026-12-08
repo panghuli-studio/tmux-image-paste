@@ -1,0 +1,197 @@
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+VERSION = "0.1.0"
+REMOTE = ".local/share/tmux-image-paste"
+LABEL = "com.panghuli.tmux-image-paste.desktop"
+
+
+def base_dir():
+    if platform.system() == "Windows":
+        return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "tmux-image-paste"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "tmux-image-paste"
+
+
+def payload_dir():
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "payload"
+
+
+def executable_args(*args):
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *args]
+    return [sys.executable, str(Path(__file__).with_name("main.py")), *args]
+
+
+def validate_config(config):
+    host = config["host"].strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.@-]*", host):
+        raise ValueError("请输入 SSH 别名或 user@example.com，不要包含空格或命令参数。")
+    result = {"host": host}
+    for key, default in [("port", 18339), ("remote_port", 18339), ("ssh_port", 0)]:
+        value = int(config.get(key) or default)
+        if (key == "ssh_port" and value == 0) or 1024 <= value <= 65535:
+            result[key] = value
+        elif key == "ssh_port" and 1 <= value <= 65535:
+            result[key] = value
+        else:
+            raise ValueError("SSH 端口须为 1–65535，通道端口须为 1024–65535。")
+    return result
+
+
+def ssh_args(config, copy=False):
+    args = ["scp" if copy else "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+    if config.get("ssh_port"):
+        args.extend(["-P" if copy else "-p", str(config["ssh_port"])])
+    return args
+
+
+def run(args, **kwargs):
+    if platform.system() == "Windows":
+        kwargs.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
+    result = subprocess.run(
+        args, capture_output=True, text=True, timeout=180, check=False, **kwargs
+    )
+    if result.returncode:
+        raise RuntimeError(
+            (result.stderr or result.stdout or f"程序退出：{result.returncode}").strip()
+        )
+    return result.stdout.strip()
+
+
+def remote_install_script(remote_port):
+    return f"""set -eu
+base="$HOME/{REMOTE}"
+umask 077
+mkdir -p "$base/state/home/.cache/cc-clip"
+rc="$HOME/.tmux.conf"
+xdg="${{XDG_CONFIG_HOME:-$HOME/.config}}/tmux/tmux.conf"
+if [ ! -e "$rc" ] && [ -f "$xdg" ]; then rc="$xdg"; fi
+mv "$base/cc-clip.new" "$base/cc-clip"
+chmod 700 "$base/cc-clip" "$base/tmux-image-paste"
+printf '%s\\n' {remote_port} > "$base/port"
+printf '%s\\n' "$rc" > "$base/rc-path"
+line='source-file ~/.local/share/tmux-image-paste/tmux.conf'
+touch "$rc"
+if ! grep -Fqx "$line" "$rc"; then
+    cp -p "$rc" "$base/tmux.conf.before"
+    printf '\\n%s\\n' "$line" >> "$rc"
+fi
+if tmux list-sessions >/dev/null 2>&1; then tmux source-file "$base/tmux.conf"; fi
+"""
+
+
+def install_remote(config, progress):
+    progress("正在连接 SSH 主机…")
+    args = ssh_args(config)
+    target = run([*args, config["host"], "uname -s; uname -m; command -v tmux"]).splitlines()
+    if len(target) != 3 or target[0] != "Linux" or target[1] not in ("x86_64", "aarch64", "arm64"):
+        raise RuntimeError("远端需要 Linux x86_64/arm64，并已安装 tmux。")
+    binding = run([*args, config["host"], "tmux list-keys -T root F12 2>/dev/null || true"])
+    if binding and f"{REMOTE}/tmux-image-paste" not in binding:
+        raise RuntimeError("远端 F12 已有自定义绑定；请先处理冲突，安装没有覆盖它。")
+    progress("正在上传远端组件…")
+    run([*args, config["host"], f'umask 077; mkdir -p "$HOME/{REMOTE}"'])
+    arch = "amd64" if target[1] == "x86_64" else "arm64"
+    for source, name in [
+        (f"cc-clip-linux-{arch}", "cc-clip.new"),
+        ("tmux-image-paste", "tmux-image-paste"),
+        ("tmux.conf", "tmux.conf"),
+    ]:
+        run(
+            [
+                *ssh_args(config, copy=True),
+                str(payload_dir() / source),
+                f"{config['host']}:{REMOTE}/{name}",
+            ]
+        )
+    run([*args, config["host"], "sh -s"], input=remote_install_script(config["remote_port"]))
+
+
+def save_config(config):
+    base = base_dir()
+    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (base / "state/home").mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = base / "config.json"
+    path.write_text(json.dumps(config, indent=2) + "\n")
+    path.chmod(0o600)
+
+
+def load_config():
+    return validate_config(json.loads((base_dir() / "config.json").read_text()))
+
+
+def startup_path():
+    if platform.system() == "Darwin":
+        return Path.home() / f"Library/LaunchAgents/{LABEL}.plist"
+    return Path.home() / ".config/autostart/tmux-image-paste.desktop"
+
+
+def startup(enable):
+    args = executable_args("--background")
+    system = platform.system()
+    if system == "Darwin":
+        import plistlib
+
+        path = startup_path()
+        if path.exists():
+            subprocess.run(
+                ["launchctl", "bootout", f"gui/{os.getuid()}", str(path)],
+                check=False,
+                capture_output=True,
+            )
+            path.unlink()
+        if enable:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = {
+                "Label": LABEL,
+                "ProgramArguments": args,
+                "RunAtLoad": True,
+                "KeepAlive": True,
+                "ThrottleInterval": 10,
+                "StandardOutPath": str(base_dir() / "background.log"),
+                "StandardErrorPath": str(base_dir() / "background.log"),
+            }
+            path.write_bytes(plistlib.dumps(data))
+            run(["launchctl", "bootstrap", f"gui/{os.getuid()}", str(path)])
+    elif system == "Windows":
+        import winreg
+
+        with winreg.CreateKey(
+            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run"
+        ) as key:
+            if enable:
+                winreg.SetValueEx(
+                    key, "TmuxImagePaste", 0, winreg.REG_SZ, subprocess.list2cmdline(args)
+                )
+            else:
+                try:
+                    winreg.DeleteValue(key, "TmuxImagePaste")
+                except FileNotFoundError:
+                    pass
+    else:
+        path = startup_path()
+        if enable:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            quoted = " ".join(
+                '"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"' for arg in args
+            )
+            path.write_text(
+                f"[Desktop Entry]\nType=Application\nName=tmux Image Paste\nExec={quoted}\nTerminal=false\n"
+            )
+        else:
+            path.unlink(missing_ok=True)
+
+
+def launch_background():
+    log = (base_dir() / "background.log").open("ab")
+    options = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log}
+    if platform.system() == "Windows":
+        options["creationflags"] = subprocess.CREATE_NO_WINDOW
+    else:
+        options["start_new_session"] = True
+    subprocess.Popen(executable_args("--background"), **options)

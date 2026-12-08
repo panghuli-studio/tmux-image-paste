@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os
+import platform
 import plistlib
 import subprocess
 from pathlib import Path
@@ -34,7 +35,7 @@ def main():
         run("git", "checkout", "--detach", revision, cwd=checkout)
         (DIST / f"LICENSE.{name}").write_bytes((checkout / "LICENSE").read_bytes())
     for name, env in [
-        ("cc-clip", {}),
+        ("cc-clip.exe" if platform.system() == "Windows" else "cc-clip", {}),
         ("cc-clip-linux-amd64", {"GOOS": "linux", "GOARCH": "amd64"}),
         ("cc-clip-linux-arm64", {"GOOS": "linux", "GOARCH": "arm64"}),
     ]:
@@ -48,6 +49,9 @@ def main():
             cwd=SOURCES / "cc-clip",
             env={**os.environ, **env, "CGO_ENABLED": "0"},
         )
+    if platform.system() != "Darwin":
+        print("构建完成：dist/")
+        return
     run(
         "clang",
         "-Wall",
@@ -80,6 +84,8 @@ def main():
     run(
         "swiftc",
         "-warnings-as-errors",
+        "-target",
+        ("arm64" if platform.machine() == "arm64" else "x86_64") + "-apple-macos13.0",
         str(ROOT / "src/PasteBridge.swift"),
         "-o",
         str(app / "MacOS/PasteBridge"),

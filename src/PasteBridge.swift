@@ -31,14 +31,15 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
           terminalApps.contains(app), imageOnClipboard() else {
         return Unmanaged.passUnretained(event)
     }
-    event.flags = .maskControl
+    event.setIntegerValueField(.keyboardEventKeycode, value: 111)
+    event.flags = []
     return Unmanaged.passUnretained(event)
 }
 
 let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-guard AXIsProcessTrustedWithOptions(prompt) else {
+if !AXIsProcessTrustedWithOptions(prompt) {
     fputs("需要在系统设置 → 隐私与安全性 → 辅助功能中允许 PasteBridge\n", stderr)
-    exit(77)
+    while !AXIsProcessTrusted() { Thread.sleep(forTimeInterval: 2) }
 }
 tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
     options: .defaultTap, eventsOfInterest: (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue),

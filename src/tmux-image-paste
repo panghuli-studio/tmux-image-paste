@@ -2,6 +2,7 @@
 set -u
 socket=$1
 pane=$2
+original_key=${3:-C-v}
 base=${TMUX_IMAGE_PASTE_DIR:-$HOME/.local/share/tmux-image-paste}
 tmux_cmd=(tmux -S "$socket")
 umask 077
@@ -10,7 +11,7 @@ trap 'rm -f "$err"' EXIT
 path=$(HOME="$base/state/home" "$base/cc-clip" paste --port "$(cat "$base/port")" 2>"$err")
 status=$?
 if [ "$status" -eq 10 ]; then
-    "${tmux_cmd[@]}" send-keys -t "$pane" C-v
+    "${tmux_cmd[@]}" send-keys -t "$pane" "$original_key"
     exit
 fi
 if [ "$status" -ne 0 ]; then
