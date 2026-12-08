@@ -1,6 +1,5 @@
 import ctypes
 import platform
-import subprocess
 import urllib.request
 
 from desktop.core import load_config, payload_dir
@@ -23,7 +22,7 @@ def clipboard_has_image():
         return False
 
 
-def windows_keys():
+def windows_keys(smoke=False):
     from ctypes import wintypes
 
     user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
@@ -149,8 +148,12 @@ def windows_keys():
     if not hook:
         raise OSError("Windows 快捷键监听启动失败")
     message = wintypes.MSG()
+    if smoke:
+        user32.SetTimer(None, 0, 300, None)
     try:
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
+            if smoke and message.message == 0x113:
+                break
             user32.TranslateMessage(ctypes.byref(message))
             user32.DispatchMessageW(ctypes.byref(message))
     finally:
@@ -173,6 +176,7 @@ def linux_keys():
     for extra in (0, X.LockMask, X.Mod2Mask, X.LockMask | X.Mod2Mask):
         root.grab_key(v_key, modifiers | extra, True, X.GrabModeAsync, X.GrabModeSync)
     connection.sync()
+    print("X11 keyboard hook ready", flush=True)
     terminals = (
         "terminal",
         "kitty",
@@ -221,7 +225,10 @@ def linux_keys():
 def main():
     system = platform.system()
     if system == "Darwin":
-        raise SystemExit(subprocess.call([str(payload_dir() / "PasteBridge")]))
+        import os
+
+        executable = str(payload_dir() / "PasteBridge")
+        os.execv(executable, [executable])
     if system == "Windows":
         windows_keys()
     else:

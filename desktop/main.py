@@ -11,6 +11,7 @@ from desktop.core import VERSION
 def main():
     if "--self-test" in sys.argv:
         import platform
+        import subprocess
 
         from desktop.core import payload_dir, validate_config
 
@@ -25,6 +26,19 @@ def main():
             if not (payload_dir() / name).is_file():
                 raise RuntimeError(f"安装包缺少组件：{name}")
         validate_config({"host": "example-vps"})
+        subprocess.run(
+            [str(payload_dir() / ("cc-clip" + suffix)), "--version"],
+            check=True,
+            capture_output=True,
+        )
+        if platform.system() == "Darwin":
+            subprocess.run(
+                [str(payload_dir() / "PasteBridge"), "--self-test"], check=True, capture_output=True
+            )
+        if platform.system() == "Windows":
+            from desktop.hooks import windows_keys
+
+            windows_keys(smoke=True)
         Path(sys.argv[sys.argv.index("--self-test") + 1]).write_text(
             json.dumps({"version": VERSION, "ok": True})
         )

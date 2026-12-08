@@ -8,6 +8,22 @@ let terminalApps: Set<String> = [
 ]
 var tap: CFMachPort?
 
+func remapPasteEvent(_ event: CGEvent) {
+    event.setIntegerValueField(.keyboardEventKeycode, value: 111)
+    event.flags = []
+    var character: UniChar = 0xF70F
+    event.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
+}
+
+if CommandLine.arguments.contains("--self-test") {
+    let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true)!
+    event.flags = .maskCommand
+    remapPasteEvent(event)
+    guard NSEvent(cgEvent: event)?.specialKey == .f12 else { exit(1) }
+    print("F12 keyboard event: OK")
+    exit(0)
+}
+
 func imageOnClipboard() -> Bool {
     let board = NSPasteboard.general
     if board.availableType(from: [.png, .tiff]) != nil { return true }
@@ -31,8 +47,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
           terminalApps.contains(app), imageOnClipboard() else {
         return Unmanaged.passUnretained(event)
     }
-    event.setIntegerValueField(.keyboardEventKeycode, value: 111)
-    event.flags = []
+    remapPasteEvent(event)
     return Unmanaged.passUnretained(event)
 }
 

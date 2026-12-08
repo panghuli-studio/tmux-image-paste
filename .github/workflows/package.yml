@@ -27,7 +27,7 @@ jobs:
         with:
           go-version: '1.27.4'
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y python3-tk xclip xvfb xterm
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xclip xvfb xterm tmux
       - if: runner.os == 'Windows'
         shell: pwsh
         run: choco install nsis -y --no-progress
@@ -55,6 +55,9 @@ jobs:
           $process = Start-Process 'dist\desktop\tmux Image Paste\tmux Image Paste.exe' -ArgumentList '--self-test', $testPath -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw 'Frozen app failed' }
           Get-Content $testPath
+      - name: Verify X11 image and text paste
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tests/x11_integration.py
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: package-${{ matrix.target }}
