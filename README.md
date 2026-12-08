@@ -1,4 +1,19 @@
+<!-- studio-header:start -->
+<div align="center">
+
+<a href="https://github.com/panghuli-studio"><img src="https://avatars.githubusercontent.com/u/314172019?v=4" alt="tmux Image Paste" width="88" height="88"></a>
+
 # tmux Image Paste
+
+**复制本机图片，直接粘贴到 SSH 远端 tmux 中的 Codex、Claude Code 等终端工具。**
+
+<a href="https://github.com/panghuli-studio/tmux-image-paste/releases/latest">下载</a> · <a href="#安装与使用">安装与使用</a> · <a href="#原理">原理</a> · <a href="#开发与发行">开发与发行</a> · <a href="#支持项目">支持项目</a>
+
+<a href="https://github.com/panghuli-studio/tmux-image-paste/releases/latest"><img src="https://img.shields.io/github/v/release/panghuli-studio/tmux-image-paste?style=flat-square" alt="GitHub Release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/panghuli-studio/tmux-image-paste?style=flat-square" alt="MIT License"></a>
+
+</div>
+<!-- studio-header:end -->
 
 把剪贴板中的图片粘贴到 SSH 远端的 tmux，交给 Codex、Claude Code 等终端工具。提供 macOS、Windows 和 Linux 桌面安装包，内置运行环境，不需要自己编译，也不需要安装 Python、Go 或 Xcode。
 
@@ -17,7 +32,7 @@
 
 1. 下载对应安装包。Mac 打开 `.dmg`，将应用拖入“应用程序”，Windows 运行安装器，Ubuntu 用软件安装器打开 `.deb`。便携压缩包需要解压后保留整个文件夹。
 2. 打开 **tmux Image Paste**，填写 SSH 别名（如 `my-vps`）或 `user@example.com`，点击“连接并安装”。SSH 端口留空时沿用现有 SSH 配置。
-3. Mac 首次使用时，在“系统设置 → 隐私与安全性 → 辅助功能”允许本应用。关闭设置窗口后后台服务仍会运行，登录时自动启动。
+3. Mac 首次使用时，点击“打开权限设置”，在系统列表中允许 **tmux Image Paste Keys**。系统版本不同，页面可能名为“辅助功能”或“设备控制和数据访问”。关闭设置窗口后后台服务仍会运行，登录时自动启动。
 4. 复制图片，切到已配置主机上的 tmux 窗格，使用上表快捷键。截图到 Mac 剪贴板可按 `⌃⌘⇧4`。
 
 使用现有 OpenSSH 密钥或 SSH 代理登录，不保存服务器密码。请先确保同一账号的普通 SSH 连接可用；首次主机密钥信任、密钥口令或账号授权仍需本人完成。Windows 需要启用系统 OpenSSH 客户端。
@@ -68,16 +83,18 @@ sequenceDiagram
 以下命令仅面向开发者。使用者直接下载 Release。
 
 ```bash
-python -m pip install -r requirements-package.txt
-python scripts/package.py
+poetry sync --with dev,package
+poetry run python scripts/package.py
 ```
 
-构建机需要 Python（含 Tk）、Go 1.25.13+ 和 Git；Mac 还需要 Xcode 命令行工具，Windows 需要 NSIS，Linux `.deb` 使用 `dpkg-deb`。依赖源码固定到已验证提交。`Package` 工作流在各系统原生环境中构建和检查，安装包输出到 `dist/release/`。
+开发依赖由 Poetry 2.5.2 和 `poetry.lock` 管理；运行 `poetry check --lock` 检查锁文件，`poetry run python -m unittest discover -s tests -v` 运行测试。
+
+构建机需要 Python 3.10–3.14（含 Tk）、Go 1.25.13+ 和 Git；Mac 还需要 Xcode 命令行工具，Windows 需要 NSIS，Linux `.deb` 使用 `dpkg-deb`。依赖源码固定到已验证提交。`Package` 工作流在各系统原生环境中构建和检查，安装包输出到 `dist/release/`。
 
 Mac 在本机使用自己的证书和公证钥匙串配置签名，不把私钥传给 GitHub。构建生成的 ZIP 仅用于传递待签名应用；最终 Release 的两个 Mac 架构均只发布签名、公证后的 DMG，不发布 Mac ZIP：
 
 ```bash
-python scripts/sign_macos.py dist/release/tmux-image-paste-0.1.0-macos-arm64.zip \
+poetry run python scripts/sign_macos.py dist/release/tmux-image-paste-0.1.1-macos-arm64.zip \
   --identity 'Developer ID Application: YOUR NAME (TEAMID)' \
   --keychain-profile YOUR_NOTARY_PROFILE
 ```
@@ -93,3 +110,16 @@ python scripts/sign_macos.py dist/release/tmux-image-paste-0.1.0-macos-arm64.zip
 公证上传后若连接中断，可在同一签名命令末尾加 `--resume`，继续已保存的提交编号，避免重复上传。
 
 项目源码为 MIT；打包依赖及其许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
+## 支持项目
+
+<!-- studio-support:start -->
+<div align="center">
+
+<a href="https://github.com/sponsors/panghuli-studio"><img src="https://img.shields.io/badge/GitHub-Sponsors-30363d?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=EA4AAA" alt="GitHub Sponsors" height="28"></a>
+<a href="https://paypal.me/phenix3443"><img src="https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&amp;logo=paypal&amp;logoColor=white" alt="PayPal" height="28"></a>
+<a href="https://panghuli-studio.github.io/.github/sponsor/?open=wechat"><img src="https://img.shields.io/badge/WeChat-07C160?style=for-the-badge&amp;logo=wechat&amp;logoColor=white" alt="WeChat Pay" height="28"></a>
+<a href="https://panghuli-studio.github.io/.github/sponsor/?open=alipay"><img src="https://img.shields.io/badge/Alipay-1677FF?style=for-the-badge&amp;logo=alipay&amp;logoColor=white" alt="Alipay" height="28"></a>
+
+</div>
+<!-- studio-support:end -->
