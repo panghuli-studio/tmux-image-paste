@@ -80,6 +80,8 @@ sequenceDiagram
 
 ## 开发与发行
 
+工作室的集中发布任务定期检查 `main` 上已合并的变更，由 Release Please 更新升版 PR。核对 `pyproject.toml` 和 `desktop/core.py` 的版本后合并提案。获准发行后，从合并提交手动运行 `Package`，完成下方签名与公证步骤。上传并验证各平台安装包后，再更新本页下载链接和签名示例。
+
 以下命令仅面向开发者。使用者直接下载 Release。
 
 ```bash

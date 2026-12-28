@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": false,
+  "include-component-in-tag": false,
+  "bootstrap-sha": "91220a8c5f4b67c8021816c4b0d932b5ebcaa656",
+  "last-release-sha": "20fad95874ce54f6f6484b2729b592b661cd2d44",
+  "packages": {
+    ".": {
+      "release-type": "python",
+      "extra-files": [
+        "desktop/core.py"
+      ]
+    }
+  }
+}
