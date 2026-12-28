@@ -1,0 +1,16 @@
+name: Release review
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+permissions:
+  pull-requests: write
+jobs:
+  review:
+    if: github.event.pull_request.merged == true
+    uses: panghuli-studio/.github/.github/workflows/release-review.yml@main
+    with:
+      targets: |
+        [
+          {"platforms":["Linux","macOS","Windows"],"workflow":"package.yml","paths":["src/","desktop/","packaging/","scripts/","pyproject.toml","poetry.lock"]}
+        ]
